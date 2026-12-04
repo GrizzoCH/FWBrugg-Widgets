@@ -11,8 +11,9 @@ let isAuthorized = false;
 
 // Initialize the map
 function initMap() {
-    // Default center: Germany (approx 51.1657, 10.4515)
-    map = L.map('map').setView([51.1657, 10.4515], 6);
+    // Default center: Brugg AG, Switzerland (approx 51.912, 8.142)
+    // Zoom 12 provides a view of about a 5km radius
+    map = L.map('map').setView([51.912, 8.142], 12);
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap contributors'
@@ -39,7 +40,7 @@ function initMap() {
 
         map.on(L.Draw.Event.CREATED, function (e) {
             const layer = e.layer;
-            drawnItems.addLayer(layer); // Use addLayer instead of add
+            drawnItems.addLayer(layer);
             openSidebar(layer);
         });
 
@@ -148,6 +149,11 @@ saveBtn.addEventListener('click', async () => {
         const type = document.getElementById('type').value;
         const dateFrom = document.getElementById('date_from').value;
         const dateUntil = document.getElementById('date_until').value;
+
+        // Ensure feature object exists
+        if (!currentLayer.feature) {
+            currentLayer.feature = {};
+        }
 
         currentLayer.feature.properties = {
             title,
