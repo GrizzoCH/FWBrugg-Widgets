@@ -5,7 +5,7 @@ const API_URL = "https://fire-map-api.nexusteddy.workers.dev";
 const STATION_KEY = "f[8M28$1vBm,"; 
 
 let map;
-let drawnItems = [];
+let drawnItems = null;
 let currentLayer;
 let isAuthorized = false;
 
@@ -19,7 +19,8 @@ function initMap() {
     }).addTo(map);
 
     // Create a feature group to store drawn items
-    drawnItems = L.featureGroup().addTo(map);
+    drawnItems = L.featureGroup();
+    drawnItems.addTo(map);
 
     // Initialize drawing tools only if authorized
     if (isAuthorized) {
@@ -38,7 +39,7 @@ function initMap() {
 
         map.on(L.Draw.Event.CREATED, function (e) {
             const layer = e.layer;
-            drawnItems.add(layer);
+            drawnItems.addLayer(layer); // Use addLayer instead of add
             openSidebar(layer);
         });
 
@@ -122,7 +123,7 @@ confirmKeyBtn.addEventListener('click', () => {
 
         map.on(L.Draw.Event.CREATED, function (e) {
             const layer = e.layer;
-            drawnItems.add(layer);
+            drawnItems.addLayer(layer);
             openSidebar(layer);
         });
 
