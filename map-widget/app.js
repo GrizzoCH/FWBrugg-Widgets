@@ -52,19 +52,52 @@ function initMap() {
     } else {
         console.log("Drawing tools are locked. Please enter the station key.");
     }
+
+    // Show modal when clicking anywhere on the map
+    map.on('click', function(e) {
+        if (!isAuthorized) {
+            const modal = document.getElementById('password-modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+    });
 }
 
-// Password Modal Logic
+// Sidebar Logic
+const sidebar = document.getElementById('sidebar');
+const closeBtn = document.getElementById('close-sidebar');
+const saveBtn = document.getElementById('save-btn');
+const cancelBtn = document.getElementById('cancel-btn');
 const passwordModal = document.getElementById('password-modal');
 const keyInput = document.getElementById('station-key-input');
 const confirmKeyBtn = document.getElementById('confirm-key-btn');
 const closeModalBtn = document.getElementById('close-modal-btn');
 
-// Show modal when clicking anywhere on the map
-map.on('click', function(e) {
-    if (!isAuthorized) {
-        passwordModal.classList.remove('hidden');
+function openSidebar(layer) {
+    sidebar.classList.remove('hidden');
+    currentLayer = layer;
+
+    if (layer.feature && layer.feature.properties) {
+        const props = layer.feature.properties;
+        document.getElementById('title').value = props.title || '';
+        document.getElementById('note').value = props.note || '';
+        document.getElementById('type').value = props.type || 'construction';
+        document.getElementById('date_from').value = props.date_from || '';
+        document.getElementById('date_until').value = props.date_until || '';
+    } else {
+        document.getElementById('title').value = '';
+        document.getElementById('note').value = '';
+        document.getElementById('type').value = 'construction';
+        document.getElementById('date_from').value = '';
+        document.getElementById('date_until').value = '';
     }
+}
+
+closeBtn.addEventListener('click', () => {
+    sidebar.classList.add('hidden');
+});
+
+cancelBtn.addEventListener('click', () => {
+    sidebar.classList.add('hidden');
 });
 
 confirmKeyBtn.addEventListener('click', () => {
@@ -107,44 +140,6 @@ confirmKeyBtn.addEventListener('click', () => {
     }
 });
 
-closeModalBtn.addEventListener('click', () => {
-    passwordModal.classList.add('hidden');
-});
-
-// Sidebar Logic
-const sidebar = document.getElementById('sidebar');
-const closeSidebar = document.getElementById('close-sidebar');
-const saveBtn = document.getElementById('save-btn');
-const cancelBtn = document.getElementById('cancel-btn');
-
-function openSidebar(layer) {
-    sidebar.classList.remove('hidden');
-    currentLayer = layer;
-
-    if (layer.feature && layer.feature.properties) {
-        const props = layer.feature.properties;
-        document.getElementById('title').value = props.title || '';
-        document.getElementById('note').value = props.note || '';
-        document.getElementById('type').value = props.type || 'construction';
-        document.getElementById('date_from').value = props.date_from || '';
-        document.getElementById('date_until').value = props.date_until || '';
-    } else {
-        document.getElementById('title').value = '';
-        document.getElementById('note').value = '';
-        document.getElementById('type').value = 'construction';
-        document.getElementById('date_from').value = '';
-        document.getElementById('date_until').value = '';
-    }
-}
-
-closeSidebar.addEventListener('click', () => {
-    sidebar.classList.add('hidden');
-});
-
-cancelBtn.addEventListener('click', () => {
-    sidebar.classList.add('hidden');
-});
-
 saveBtn.addEventListener('click', async () => {
     if (currentLayer) {
         const title = document.getElementById('title').value;
@@ -185,32 +180,6 @@ saveBtn.addEventListener('click', async () => {
         }
     }
 });
-
-// --- SYNC LOGIC ---
-async function fetchMapData() {
-    try {
-        const response = await fetch(API_URL);
-        const data = await response.json();
-        const geoJson = JSON.parse(data);
-
-        // Clear existing drawn items (except the ones we just fetched)
-        drawnItems.clear();
-
-        // Add fetched data to the map
-        if (geoJson.features) {
-            L.geoJSON(geoJson, {
-                onEachFeature: (feature, layer) => {
-                    layer.bindPopup(`<b>${feature.properties.title}</b><br>${feature.properties.note}`);
-                }
-            }).addTo(drawnItems);
-        }
-    } catch (e) {
-        console.error("Sync failed:", e);
-    }
-}
-
-// Poll the backend every 3 seconds for live updates
-setInterval(fetchMapData, 3000);
 
 // Run init
 document.addEventListener('DOMContentLoaded', initMap);
