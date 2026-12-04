@@ -1,8 +1,13 @@
+// --- CONFIGURATION ---
+// Replace with your actual Cloudflare Worker URL
+const API_URL = "https://your-worker-url.workers.dev"; 
+// Replace with your chosen shared secret
+const STATION_KEY = "YOUR_STATION_KEY"; 
+
 let map;
 let drawnItems = [];
 let currentLayer;
 let isAuthorized = false;
-let stationKey = "";
 
 // Initialize the map
 function initMap() {
@@ -45,7 +50,6 @@ function initMap() {
             console.log("Features deleted");
         });
     } else {
-        // If not authorized, show a message or just let them view
         console.log("Drawing tools are locked. Please enter the station key.");
     }
 }
@@ -56,7 +60,7 @@ const keyInput = document.getElementById('station-key-input');
 const confirmKeyBtn = document.getElementById('confirm-key-btn');
 const closeModalBtn = document.getElementById('close-modal-btn');
 
-// Show modal when clicking anywhere on the map (or a specific button)
+// Show modal when clicking anywhere on the map
 map.on('click', function(e) {
     if (!isAuthorized) {
         passwordModal.classList.remove('hidden');
@@ -65,9 +69,7 @@ map.on('click', function(e) {
 
 confirmKeyBtn.addEventListener('click', () => {
     const enteredKey = keyInput.value;
-    // For now, we'll use a dummy key "1234"
-    if (enteredKey === "1234") {
-        stationKey = enteredKey;
+    if (enteredKey === STATION_KEY) {
         isAuthorized = true;
         passwordModal.classList.add('hidden');
         
@@ -90,7 +92,15 @@ confirmKeyBtn.addEventListener('click', () => {
             drawnItems.add(layer);
             openSidebar(layer);
         });
-        
+
+        map.on(L.Draw.Event.EDITED, function (e) {
+            console.log("Features updated");
+        });
+
+        map.on(L.Draw.Event.DELETED, function (e) {
+            console.log("Features deleted");
+        });
+
         alert("Zugriff gewährt!");
     } else {
         alert("Falscher Schlüssel!");
@@ -135,7 +145,7 @@ cancelBtn.addEventListener('click', () => {
     sidebar.classList.add('hidden');
 });
 
-saveBtn.addEventListener('click', () => {
+saveBtn.addEventListener('click', async () => {
     if (currentLayer) {
         const title = document.getElementById('title').value;
         const note = document.getElementById('note').value;
@@ -151,12 +161,56 @@ saveBtn.addEventListener('click', () => {
             date_until: dateUntil
         };
 
-        // Mock API call
-        console.log("Saving data to backend...", currentLayer.feature.toGeoJSON());
-        alert("Gespeichert! (Backend-Anbindung folgt)");
-        sidebar.classList.add('hidden');
+        const geoJsonData = JSON.stringify(drawnItems.toGeoJSON());
+
+        try {
+            const response = await fetch(API_URL, {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${STATION_KEY}`,
+                    "Content-Type": "application/json"
+                },
+                body: geoJsonData
+            });
+
+            if (response.ok) {
+                alert("Gespeichert!");
+                sidebar.classList.add('hidden');
+            } else {
+                alert("Fehler beim Speichern. Schlüssel korrekt?");
+            }
+        } catch (e) {
+            console.error("Save failed:", e);
+            alert("Verbindung zum Server fehlgeschlagen.");
+        }
     }
 });
+
+// --- SYNC LOGIC ---
+async function fetchMapData() {
+    try {
+        const response = await fetch(API_URL);
+        const data = await response.json();
+        const geoJson = JSON.parse(data);
+
+        // Clear existing drawn items (except the ones we just fetched)
+        drawnItems.clear();
+
+        // Add fetched data to the map
+        if (geoJson.features) {
+            L.geoJSON(geoJson, {
+                onEachFeature: (feature, layer) => {
+                    layer.bindPopup(`<b>${feature.properties.title}</b><br>${feature.properties.note}`);
+                }
+            }).addTo(drawnItems);
+        }
+    } catch (e) {
+        console.error("Sync failed:", e);
+    }
+}
+
+// Poll the backend every 3 seconds for live updates
+setInterval(fetchMapData, 3000);
 
 // Run init
 document.addEventListener('DOMContentLoaded', initMap);
