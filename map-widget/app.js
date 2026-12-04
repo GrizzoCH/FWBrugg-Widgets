@@ -1,8 +1,8 @@
 // --- CONFIGURATION ---
 // Replace with your actual Cloudflare Worker URL
-const API_URL = "https://your-worker-url.workers.dev"; 
+const API_URL = "https://fire-map-api.nexusteddy.workers.dev"; 
 // Replace with your chosen shared secret
-const STATION_KEY = "YOUR_STATION_KEY"; 
+const STATION_KEY = "f[8M28$1vBm,"; 
 
 let map;
 let drawnItems = [];
