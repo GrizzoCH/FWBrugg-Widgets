@@ -8,10 +8,16 @@
     .ms7d-row > div { width: auto !important; text-align: center !important; }
     .ms7d-icon { min-height: 2.45em; justify-content: flex-start !important; }
     .ms7d-max { order: 1; }
-    .ms7d-row > .ms7d-bar { order: 2; flex: 1 0 3em; width: 0.4em !important; height: auto !important; margin: 0.3em 0 !important; }
-    .ms7d-min { order: 3; }
-    .ms7d-fill { left: 0 !important; width: 100% !important; bottom: var(--start); height: var(--size) !important; background: linear-gradient(0deg, #2a5eff, #ff6666) !important; }
+    .ms7d-min, .ms7d-max, .ms7d-fill { display: none !important; }
+    .ms7d-row > .ms7d-bar { order: 2; flex: 1 0 5em; align-self: stretch; width: auto !important; height: auto !important; margin: 0.2em 0 0 !important; background: none !important; overflow: visible !important; }
+    .ms7d-chart { display: block !important; }
   }
+  /* Line chart: highs and lows, drawn only in the wide layout */
+  .ms7d-chart { display: none; position: absolute; left: 0; right: 0; top: 1.3em; bottom: 1.3em; }
+  .ms7d-chart svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+  .ms7d-chart polyline { fill: none; stroke-width: 3px; vector-effect: non-scaling-stroke; }
+  .ms7d-point { position: absolute; left: 50%; width: 0.4em; height: 0.4em; margin: -0.2em 0 0 -0.2em; border-radius: 50%; }
+  .ms7d-label { position: absolute; left: 0; right: 0; height: 1.2em; line-height: 1.2em; text-align: center; color: #fff; }
 </style>
 
 <div style="container: ms7d / inline-size; width: 100%; max-width: none !important; height: 100%; margin: 0; border: 1px solid #333; border-radius: 8px; overflow: hidden; font-family: Arial, sans-serif; font-size: 1.8731rem; background: #000; box-shadow: 0 4px 6px rgba(255,255,255,0.05); display: flex; flex-direction: column; box-sizing: border-box;">
@@ -69,6 +75,21 @@ async function loadMinimal7DayForecast() {
     const listContainer = document.getElementById('ms-7d-list');
     listContainer.innerHTML = '';
 
+    // Vertical position in the chart: 0% = warmest of the week, 100% = coldest
+    const yPos = (t) => ((Math.round(globalMax) - t) / tempRange) * 100;
+    const series = (values, i, color, labelShift) => {
+      const y = (j) => yPos(Math.round(values[j]));
+      const points = [];
+      if (i > 0) points.push(`0,${(y(i - 1) + y(i)) / 2}`);
+      points.push(`50,${y(i)}`);
+      if (i < 6) points.push(`100,${(y(i) + y(i + 1)) / 2}`);
+      return {
+        line: `<polyline points="${points.join(' ')}" style="stroke: ${color};" />`,
+        marks: `<div class="ms7d-point" style="top: ${y(i)}%; background: ${color};"></div>
+          <div class="ms7d-label" style="top: calc(${y(i)}% ${labelShift});">${Math.round(values[i])}°</div>`
+      };
+    };
+
     for (let i = 0; i < 7; i++) {
       const date = new Date(daily.time[i]);
       let dayName = daysMap[date.getDay()];
@@ -89,6 +110,9 @@ async function loadMinimal7DayForecast() {
       if (precipProb > 15 || precipSum > 0) {
         rainText = `<div style="font-size: 0.71em; color: #66c0ff; font-weight: bold; margin-top: 2px;">${precipProb}%</div>`;
       }
+
+      const high = series(daily.temperature_2m_max, i, '#ff6666', '- 1.4em');
+      const low = series(daily.temperature_2m_min, i, '#4d8dff', '+ 0.2em');
 
       const row = document.createElement('div');
       row.className = 'ms7d-row';
@@ -113,6 +137,10 @@ async function loadMinimal7DayForecast() {
         </div>
         <div class="ms7d-bar" style="flex-grow: 1; margin: 0 0.5em; height: 0.4em; background: #333; border-radius: 3px; position: relative; overflow: hidden;">
           <div class="ms7d-fill" style="--start: ${leftPct}%; --size: ${widthPct}%; position: absolute; left: var(--start); width: var(--size); height: 100%; border-radius: 3px; background: linear-gradient(90deg, #2a5eff, #ff6666);"></div>
+          <div class="ms7d-chart">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none">${high.line}${low.line}</svg>
+            ${high.marks}${low.marks}
+          </div>
         </div>
         <div class="ms7d-max" style="width: 2.2em; text-align: left; color: #fff; font-weight: bold;">
           ${tMax}°
